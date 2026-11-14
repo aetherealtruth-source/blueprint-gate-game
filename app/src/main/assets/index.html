@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint — The Gate Game · Digital Demo</title>
+<style>
+  :root{
+    --rose:#B76E79; --sage:#5C6B4F; --gold:#B08D2F; --teal:#14424E;
+    --cream:#FFFDF7; --ink:#2E2A23; --night:#0C2B33; --night2:#081C22;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; background:linear-gradient(180deg,var(--night2),var(--night)); color:var(--cream);
+       font-family:Georgia,'Times New Roman',serif; padding:10px 10px 26px; overflow-x:hidden;}
+  .wrap{max-width:560px; margin:0 auto;}
+  header{text-align:center; padding:6px 0 2px;}
+  header .script{font-style:italic; font-size:40px; color:#E8C87A; line-height:1;}
+  header .sub{letter-spacing:4px; font-size:12px; color:#CFE0D8; margin-top:5px;}
+  header .demo{font-size:12.5px; color:#9FB8AC; font-style:italic; margin-top:4px;}
+  .controls{display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin:12px 0 10px;}
+  button{font-family:inherit; font-size:14px; border-radius:999px; border:1.5px solid var(--gold);
+         background:rgba(255,253,247,.06); color:var(--cream); padding:7px 14px; cursor:pointer;}
+  button:hover{background:rgba(232,200,122,.18);}
+  button.on{background:var(--gold); color:var(--ink); font-weight:bold;}
+  button:disabled{opacity:.38; cursor:default;}
+  .score{text-align:center; font-size:13px; color:#CFE0D8; margin:2px 0 10px;}
+  /* ------- the table ------- */
+  .table{position:relative; overflow:hidden; height:540px; border-radius:30px;
+         background:radial-gradient(circle at 50% 40%, #1B5A6B, #0E323E 72%);
+         box-shadow:inset 0 0 0 3px var(--gold), inset 0 0 70px rgba(0,0,0,.5);}
+  .seat{position:absolute; text-align:center; width:106px; z-index:1;}
+  .seat .plate{display:inline-block; background:rgba(8,28,34,.72); border:1px solid rgba(232,200,122,.55);
+       border-radius:999px; padding:3px 9px; font-size:12px;}
+  .seat .plate b{color:#E8C87A;}
+  .seat.turn .plate{box-shadow:0 0 0 2px #E8C87A, 0 0 16px rgba(232,200,122,.65);}
+  .seat .backs{display:flex; justify-content:center; margin-top:5px; height:48px;}
+  .seat.top{top:10px; left:50%; transform:translateX(-50%);}
+  .seat.left{left:4px; top:75%; transform:translateY(-50%);}
+  .seat.right{right:4px; top:75%; transform:translateY(-50%);}
+  .miniback{width:30px; height:44px; border-radius:5px; margin-left:-17px; flex:none;
+       background:#0A2530; border:1.5px solid var(--gold); display:flex; align-items:center; justify-content:center;}
+  .miniback:first-child{margin-left:0;}
+  .miniback svg{width:22px; height:22px;}
+  .center{position:absolute; left:50%; top:43%; transform:translate(-50%,-50%); text-align:center; z-index:3;}
+  .piles{display:flex; gap:14px; justify-content:center; align-items:flex-start;}
+  .pilebox{text-align:center;}
+  .pilebox .cap{font-size:11px; letter-spacing:2px; color:#CFE0D8; margin-top:12px;}
+  #drawpile + .cap{margin-top:18px;}
+  #drawpile{cursor:pointer;}
+  #drawpile .mini{box-shadow:4px 4px 0 -1px #0D2F3C, 4px 4px 0 0 rgba(232,200,122,.85), 8px 8px 0 -1px #0D2F3C, 8px 8px 0 0 rgba(232,200,122,.4);}
+  #drawpile.hot{animation:pulse 1.1s infinite;}
+  .qchip{margin-top:9px; display:inline-block; font-size:12.5px; background:rgba(8,28,34,.72);
+       border:1px solid rgba(232,200,122,.5); padding:3px 12px; border-radius:999px;}
+  .qdot{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:-1px;}
+  /* ------- cards ------- */
+  .mini{width:84px; height:118px; border-radius:9px; background:var(--cream); color:var(--ink);
+       border:2px solid #999; padding:4px 3px; text-align:center; position:relative; overflow:hidden;
+       display:flex; flex-direction:column; align-items:center;}
+  .mini .band{width:calc(100% + 6px); margin:-4px -3px 2px; padding:2px 0; color:#fff; font-size:8px; letter-spacing:.5px;}
+  .mini .num{font-size:34px; line-height:1; margin-top:2px;}
+  .mini .gname{font-size:11px; font-style:italic; line-height:1.15; margin-top:1px; overflow-wrap:anywhere;}
+  .mini .pairs{font-size:8.5px; color:#7A7261; margin-top:auto;}
+  .mini .kind{font-size:12.5px; font-style:italic; line-height:1.2; margin-top:8px; padding:0 2px;}
+  .mini .sub{font-size:9px; color:#7A7261; margin-top:auto; letter-spacing:1px;}
+  .mini.dark{background:#10333F; color:var(--cream); border-color:var(--gold);}
+  .mini.dark .sub{color:#C8B98A;}
+  .mini.sage{border-color:var(--sage);}
+  /* ------- your hand ------- */
+  .youhead{text-align:center; margin:14px 0 6px; font-size:14px;}
+  .youhead .plate{display:inline-block; background:rgba(8,28,34,.72); border:1px solid rgba(232,200,122,.55);
+       border-radius:999px; padding:3px 13px;}
+  .youhead.turn .plate{box-shadow:0 0 0 2px #E8C87A, 0 0 16px rgba(232,200,122,.65);}
+  .hand{display:flex; gap:9px; overflow-x:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; padding:12px 8px 16px; min-height:162px;}
+  .hand .mini{width:102px; height:144px; flex:none; cursor:default; transition:transform .15s, box-shadow .15s;}
+  .hand .mini .num{font-size:42px;}
+  .hand .mini .gname{font-size:12px;}
+  .hand .mini .kind{font-size:14.5px;}
+  .hand .mini.playable{cursor:pointer; box-shadow:0 0 0 2px #E8C87A, 0 6px 14px rgba(0,0,0,.45); transform:translateY(-6px);}
+  .hand .mini.hinted{animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 2px #E8C87A;}50%{box-shadow:0 0 0 5px rgba(232,200,122,.45);}}
+  #qbar{display:none; text-align:center; margin:2px 0 8px;}
+  #qbar span{display:block; font-style:italic; font-size:14px; margin-bottom:6px; color:#E8C87A;}
+  #qbar button{margin:2px;}
+  #passbtn{display:none; margin:0 auto 8px;}
+  #btn-call{display:none; margin:0 auto 10px; background:var(--gold); color:var(--ink); font-weight:bold; font-size:19px; padding:12px 30px; animation:pulse 1s infinite;}
+  #btn-take{display:none; margin:0 auto 8px; background:var(--rose); color:#FFF7EA; font-weight:bold;}
+  #btn-refuse{display:none; margin:0 auto 8px; background:var(--teal); color:var(--gold); font-weight:bold;}
+  #btn-fs{display:none;}
+  #wchip{margin-top:6px; font-size:12.5px; color:#F3C6CE; min-height:16px;}
+  /* ------- log ------- */
+  .log{background:var(--cream); color:var(--ink); border-radius:14px; height:196px; overflow-y:auto;
+       padding:10px 13px; font-size:14px; line-height:1.45; box-shadow:inset 0 0 0 2px rgba(176,141,47,.35);}
+  .log div{margin-bottom:4px;}
+  .log .lesson{background:#FBF3DC; border-left:4px solid var(--gold); padding:5px 8px; border-radius:0 8px 8px 0;}
+  .log .story{color:#6B6250; font-style:italic;}
+  .log .sys{color:#5C6B4F; font-style:italic;}
+  /* ------- swipe guide: a little finger shows how the hand scrolls ------- */
+  #swipehint{display:none; position:fixed; z-index:9; font-size:46px; line-height:1; pointer-events:none;
+       filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));}
+  #swipehint.show{display:block; animation:swipeUp 1.7s ease-in-out infinite;}
+  #swipehint.side.show{animation-name:swipeSide;}
+  @keyframes swipeUp{0%{transform:translateY(16px); opacity:0;} 25%{opacity:1;} 70%{opacity:1;} 100%{transform:translateY(-58px); opacity:0;}}
+  @keyframes swipeSide{0%{transform:translateX(12px) rotate(-90deg); opacity:0;} 25%{opacity:1;} 70%{opacity:1;} 100%{transform:translateX(-54px) rotate(-90deg); opacity:0;}}
+  /* ------- landscape: table left, story right (Kaylee's ask) ------- */
+  #landtip{display:none;}
+  @media (orientation:portrait) and (max-width:760px){
+    #landtip{display:block; text-align:center; font-size:13.5px; font-style:italic; color:#E8C87A;
+      background:rgba(232,200,122,.10); border:1px solid rgba(232,200,122,.45); border-radius:999px;
+      padding:8px 14px; margin:2px auto 10px; max-width:520px;}
+  }
+  @media (orientation:landscape) and (max-height:640px){
+    /* the locked stage (Kaylee's design): the whole screen is the box — the board locked on the
+       left, your cards scrolling down the center, the story locked on the right. Nothing spills. */
+    html,body{height:100%;}
+    body{overflow:hidden; padding:4px 6px; display:flex; flex-direction:column; height:100svh;}
+    .deckpromo{display:none!important;}
+    .sitefoot{display:none!important;}
+    body > div:first-of-type{padding:3px 14px !important;}
+    body > div:first-of-type span{display:none;}
+    .wrap{flex:1; min-height:0; max-width:none; width:100%; display:grid; gap:6px; padding:4px 8px 6px;
+      grid-template-columns:minmax(0,1fr) 200px 35vw;
+      grid-template-rows:auto minmax(0,1fr);
+      grid-template-areas:"controls controls controls" "board you log";}
+    header{display:none;}
+    #landtip{display:none!important;}
+    .controls{grid-area:controls; margin:0; align-self:center; flex-wrap:nowrap; gap:5px;}
+    .controls button{font-size:12.5px; padding:6px 9px; white-space:nowrap;}
+    #btn-fs{display:inline-block; background:var(--gold); color:var(--ink); font-weight:bold;}
+    .score{display:none;}
+    footer{display:none;}
+    .table{grid-area:board; height:100%; min-height:0;}
+    .seat{width:88px;}
+    .seat .plate{font-size:10.5px; padding:2px 6px;}
+    .seat .backs{height:38px; margin-top:3px;}
+    .miniback{width:24px; height:36px; margin-left:-14px;}
+    .miniback svg{width:17px; height:17px;}
+    .center{left:0; top:0; transform:none; width:100%; height:100%;}
+    .piles{display:block;}
+    .pilebox{position:absolute; top:38%; transform:translateY(-50%);}
+    .pilebox:first-child{left:4%;}
+    .pilebox:last-child{right:4%;}
+    .qchip{position:absolute; left:50%; top:38%; transform:translate(-50%,-50%); max-width:40%; font-size:12px;}
+    #wchip{position:absolute; left:50%; bottom:4px; transform:translateX(-50%); margin:0; white-space:nowrap;}
+    .table .mini{width:72px; height:102px;}
+    .table .mini .num{font-size:28px;}
+    .youcol{grid-area:you; display:flex; flex-direction:column; min-height:0; min-width:0;}
+    .youhead{margin:0 0 4px;}
+    #qbar{margin:0 0 4px;}
+    .youcol .hand{flex:1; min-height:0; flex-direction:column; flex-wrap:nowrap; overflow-y:auto; overflow-x:hidden;
+      align-items:center; padding:8px 2px; gap:8px; overscroll-behavior:contain;}
+    .youcol .hand .mini{width:118px; height:166px; flex:none;}
+    .youcol .hand .mini .num{font-size:38px;}
+    .youcol .hand .mini .gname{font-size:11.5px;}
+    .youcol .hand .mini .kind{font-size:13.5px;}
+    .log{grid-area:log; position:static; width:auto; height:auto; min-height:0;}
+  }
+  /* ------- win banner ------- */
+  #banner{display:none; position:fixed; inset:0; background:rgba(6,20,25,.82); z-index:10;
+       align-items:center; justify-content:center; padding:18px;}
+  #banner .card{background:var(--cream); color:var(--ink); border-radius:20px; max-width:480px; width:100%;
+       padding:24px 22px; text-align:center; box-shadow:0 0 0 3px var(--gold); max-height:88vh; overflow-y:auto;}
+  #banner h2{margin:2px 0 4px; font-size:26px;}
+  /* ------- how to play ------- */
+  #howto{display:none; position:fixed; inset:0; background:rgba(6,20,25,.94); z-index:11;
+       align-items:center; justify-content:center; padding:18px;}
+  #howto .card{background:var(--cream); color:var(--ink); border-radius:20px; max-width:480px; width:100%;
+       padding:24px 22px; text-align:center; box-shadow:0 0 0 3px var(--gold); max-height:88vh; overflow-y:auto;}
+  #howto h2{margin:2px 0 4px; font-size:25px;}
+  #howto .win{font-style:italic; color:var(--sage); font-size:15.5px;}
+  #howto .gatesub{letter-spacing:4px; font-size:12.5px; color:#7A7261; margin:0 0 6px;}
+  #howto .howtext{text-align:left; font-size:14.5px; line-height:1.5; margin:12px 0;}
+  #howto .howtext p{margin:8px 0;}
+  #howto .howtext ul{margin:6px 0; padding-left:20px;}
+  #howto button{color:var(--ink); border-color:var(--gold); margin:4px 3px;}
+  #howto a{color:#5C6B4F; font-size:13px;}
+  #banner .win{font-style:italic; color:var(--sage); font-size:16px;}
+  #banner ul{text-align:left; font-size:14.5px; line-height:1.5; margin:12px 0; padding-left:20px;}
+  footer{text-align:center; font-size:12px; color:#8FA89C; margin-top:14px; letter-spacing:1px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="script">Blueprint</div>
+    <div class="sub">THE GATE GAME</div>
+    <div class="demo">a digital demo — play it, or watch a round and learn</div>
+  </header>
+
+  <div id="landtip">📱 Best played in landscape mode, so you can see what's being played — turn your phone sideways and the story sits right beside the table.</div>
+
+  <div class="controls">
+    <button id="btn-how">🌿 How to play</button>
+    <button id="btn-new">↻ New round</button>
+    <button id="btn-mode">▶ Watch a round</button>
+    <button id="btn-speed">Speed: Gentle</button>
+    <button id="btn-hint">💡 Hint</button>
+    <button id="btn-fs">⛶ Full screen</button>
+  </div>
+  <div class="score" id="score"></div>
+
+  <div class="table" id="table">
+    <div class="seat top" id="seat1"></div>
+    <div class="seat left" id="seat2"></div>
+    <div class="seat right" id="seat3"></div>
+    <div class="center">
+      <div class="piles">
+        <div class="pilebox"><div id="drawpile"></div><div class="cap">DRAW FROM THE SKY</div></div>
+        <div class="pilebox"><div id="topcard"></div><div class="cap">THE PILE</div></div>
+      </div>
+      <div class="qchip" id="qchip"></div>
+      <div id="wchip"></div>
+    </div>
+  </div>
+
+  <div class="youcol">
+  <div class="youhead" id="seat0"><span class="plate">🪷 <b>You</b> · <span id="youcount"></span></span></div>
+  <div id="qbar"><span>The weather is yours to name — which Quarter does the sky turn to?</span></div>
+  <div style="text-align:center;"><button id="btn-call">📣 Blueprint!</button></div>
+  <div style="text-align:center;"><button id="btn-take"></button></div>
+  <div style="text-align:center;"><button id="btn-refuse"></button></div>
+  <div style="text-align:center;"><button id="passbtn">Pass — hold the card</button></div>
+  <div class="hand" id="hand"></div>
+  <div id="swipehint" aria-hidden="true">👆</div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <footer>BLUEPRINT · THE GATE GAME · HUMAN-DESIGN-LABYRINTH.COM · WALK GENTLY</footer>
+</div>
+
+<div id="banner"><div class="card">
+  <div style="font-size:34px;">🌸</div>
+  <h2 id="banner-title"></h2>
+  <div class="win" id="banner-sub"></div>
+  <div id="banner-recap"></div>
+  <button id="btn-again" style="color:var(--ink); background:var(--gold); font-weight:bold;">Deal a new round</button>
+</div></div>
+
+<div id="howto"><div class="card">
+  <div style="font-size:32px;">🃏</div>
+  <h2>Blueprint!</h2>
+  <div class="gatesub">THE GATE GAME</div>
+  <div class="win">a card game made out of the Human Design chart itself</div>
+  <div class="howtext">
+    <p>All <b>64 gates</b> of the chart are cards, gathered in four families called <b>Quarters</b> — Initiation, Civilization, Duality, Mutation. You are dealt <b>7 cards</b>.</p>
+    <p><b>Your aim:</b> be the first to empty your hand. Every card you shed is a little more conditioning leaving. An empty hand is <i>Living Your Design</i>.</p>
+    <p><b>On your turn, you can:</b></p>
+    <ul>
+      <li>play a card of the <b>same Quarter</b> as the top card on the pile, or</li>
+      <li><b>complete the channel</b> — if your gate is the top card's printed partner, it plays across Quarters, and a completed circuit earns you <b>another turn</b>, or</li>
+      <li>play the weather — <b>Borrowed Weather</b> lands on anything, a <b>Solar Storm</b> makes the next player draw 4, and an <b>Authority</b> card is your shield. Refuse a pile with it and say it your way: <i>“My spleen says uh-uh!”</i>, <i>“My authority says uh-uh!”</i>, or just <i>“Uh-uh!”</i> — every table picks its flavor. Weather <b>stacks</b>, too — answer a Conditioning with your own and the growing pile passes down the line; whoever can't answer it or refuse it takes every card.</li>
+    </ul>
+    <p>Can't play? Draw from the sky — and keep drawing until the sky gives you a card that fits. Your hand can grow past seven; that's the weather too. That's on purpose — the game simulates conditioning and deconditioning: conditioning keeps arriving whether you're ready or not, and every card you shed is letting go of what isn't yours. Down to your <b>last card</b>? Tap the big gold <b>Blueprint!</b> button and make the call — the game won't wait for you, and if the next player plays first, the table catches you: draw 2. Play as many rounds as your table chooses — it's a lifelong experiment, and the experiment is yours.</p>
+    <p>New here? Let the table teach you — watch one round first, and read it as it turns.</p>
+  </div>
+  <button id="btn-showme" style="background:var(--gold); font-weight:bold;">▶ Let me show you — watch a round</button>
+  <button id="btn-dealin">Deal me in</button>
+  <div style="margin-top:8px;"><a href="#" id="how-close">just close this</a></div>
+</div></div>
+
+<audio id="sfx-blueprint" src="audio/blueprint-party.mp3" preload="auto"></audio>
+<audio id="sfx-uhuh" src="audio/man-uhuh.mp3" preload="auto"></audio>
+<audio id="sfx-ref-splenic" src="audio/man-splenic.mp3" preload="auto"></audio>
+<audio id="sfx-ref-emotional" src="audio/man-emotional.mp3" preload="auto"></audio>
+<audio id="sfx-ref-sacral" src="audio/man-sacral.mp3" preload="auto"></audio>
+<audio id="sfx-ref-ego" src="audio/man-ego.mp3" preload="auto"></audio>
+<audio id="sfx-ref-selfprojected" src="audio/man-selfprojected.mp3" preload="auto"></audio>
+<audio id="sfx-ref-mental" src="audio/man-mental.mp3" preload="auto"></audio>
+<audio id="sfx-ref-lunar" src="audio/man-lunar.mp3" preload="auto"></audio>
+
+<script>
+"use strict";
+const DATA = {"gates": {"1": {"name": "Self-Expression", "garden": "Sacred Tree", "center": "G Center", "q": "Mutation", "story": "A song only one throat can sing — the making itself is the message.", "partners": [8]}, "2": {"name": "Direction of the Self", "garden": "Sacred Tree", "center": "G Center", "q": "Civilization", "story": "A compass needle in the chest, swinging quiet toward the road that's yours.", "partners": [14]}, "3": {"name": "Ordering", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Initiation", "story": "A seed splitting in dark soil — the mess that every beginning starts as.", "partners": [60]}, "4": {"name": "Formulization", "garden": "Wind Mirror", "center": "Ajna Center", "q": "Duality", "story": "A mind lining up its questions like bottles on a shelf, one by one.", "partners": [63]}, "5": {"name": "Fixed Patterns", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Mutation", "story": "A river keeping its own pace — the stones learn the rhythm of the water.", "partners": [15]}, "6": {"name": "Friction", "garden": "Reflection Pond", "center": "Solar Plexus", "q": "Duality", "story": "Two hands rubbing warmth into being — the spark that starts the fire.", "partners": [59]}, "7": {"name": "Role of the Self", "garden": "Sacred Tree", "center": "G Center", "q": "Duality", "story": "A shepherd walking behind the flock, guiding by quiet example, not the stick.", "partners": [31]}, "8": {"name": "Contribution", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "One true petal offered to the bouquet — your piece, given on time.", "partners": [1]}, "9": {"name": "Focus", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Mutation", "story": "A magnifying glass held steady — small things, tended one at a time.", "partners": [52]}, "10": {"name": "Behavior of the Self", "garden": "Sacred Tree", "center": "G Center", "q": "Mutation", "story": "Walking your own path in your own shoes, at no one else's pace.", "partners": [20, 34, 57]}, "11": {"name": "Ideas", "garden": "Wind Mirror", "center": "Ajna Center", "q": "Mutation", "story": "Ideas like fireflies — gather them, share the light, let the rest glow on.", "partners": [56]}, "12": {"name": "Caution", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "A held breath before the first word — some things only land when timed.", "partners": [22]}, "13": {"name": "The Listener", "garden": "Sacred Tree", "center": "G Center", "q": "Initiation", "story": "An ear like an open door — other people's stories come in and rest.", "partners": [33]}, "14": {"name": "Power Skills", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Mutation", "story": "Full hands and a giving heart — skill that turns work into blessing.", "partners": [2]}, "15": {"name": "Extremes", "garden": "Sacred Tree", "center": "G Center", "q": "Civilization", "story": "A wide river's rhythm — flood some seasons, gentle others, always the same water.", "partners": [5]}, "16": {"name": "Skills", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "Fingers on the strings a thousand times — talent is just love, practiced.", "partners": [48]}, "17": {"name": "Opinions", "garden": "Wind Mirror", "center": "Ajna Center", "q": "Initiation", "story": "A lookout forming the map from patterns — an opinion offered in service.", "partners": [62]}, "18": {"name": "Correction", "garden": "Instinct Leaf", "center": "Spleen Center", "q": "Duality", "story": "A gardener pruning the rose — not from fault, but from care.", "partners": [58]}, "19": {"name": "Wanting", "garden": "Threshold", "center": "Root Center", "q": "Mutation", "story": "A hungry winter kitchen — the wanting that notices what the tribe needs.", "partners": [49]}, "20": {"name": "The Now", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "Bare feet on warm ground — no past, no future, just this step.", "partners": [10]}, "21": {"name": "The Hunter-Huntress", "garden": "Still Water", "center": "Heart Center", "q": "Initiation", "story": "The hunter who bites through and provides — a will that feeds its own.", "partners": [45]}, "22": {"name": "Openness", "garden": "Reflection Pond", "center": "Solar Plexus", "q": "Initiation", "story": "An open window in spring — grace moves through whoever leaves it unlatched.", "partners": [12]}, "23": {"name": "Assimilation", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "A knot worked loose, strand by strand, until the whole thing makes sense.", "partners": [43]}, "24": {"name": "Rationalization", "garden": "Wind Mirror", "center": "Ajna Center", "q": "Initiation", "story": "Footsteps circling home in the snow — the mind returns until it understands.", "partners": [61]}, "25": {"name": "Spirit of the Self", "garden": "Sacred Tree", "center": "G Center", "q": "Initiation", "story": "Love with open hands. The spirit that blesses without keeping score.", "partners": [51]}, "26": {"name": "Egoist", "garden": "Still Water", "center": "Heart Center", "q": "Mutation", "story": "A market crier with a true heart — selling only what it believes.", "partners": [44]}, "27": {"name": "Caring", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Initiation", "story": "A full bowl carried carefully to the table — caring is a practice.", "partners": [50]}, "28": {"name": "The Game Player", "garden": "Instinct Leaf", "center": "Spleen Center", "q": "Duality", "story": "A climber eyeing the cliff — the risk is how life proves itself.", "partners": [38]}, "29": {"name": "Saying Yes", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Duality", "story": "A wholehearted yes at the river's edge — commitment before the crossing shows itself.", "partners": [46]}, "30": {"name": "Feelings", "garden": "Reflection Pond", "center": "Solar Plexus", "q": "Initiation", "story": "A candle that won't stop burning — feelings are fire, and fire teaches.", "partners": [41]}, "31": {"name": "Leading", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "A voice the room turns toward — leading by speaking what comes next.", "partners": [7]}, "32": {"name": "Continuity", "garden": "Instinct Leaf", "center": "Spleen Center", "q": "Duality", "story": "The long nose for what lasts. Instinct that can smell endurance.", "partners": [54]}, "33": {"name": "Privacy", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "A closed door and a quiet room — stories gathered in the stillness.", "partners": [13]}, "34": {"name": "Power", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Mutation", "story": "A strong back and a full tank — power that empowers without asking permission.", "partners": [10, 57]}, "35": {"name": "Change", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "A sky gone violet after blue — change announces itself in lived color.", "partners": [36]}, "36": {"name": "Crisis", "garden": "Reflection Pond", "center": "Solar Plexus", "q": "Initiation", "story": "A storm at dusk, then a clearing — growth hides inside hard weather.", "partners": [35]}, "37": {"name": "Friendship", "garden": "Reflection Pond", "center": "Solar Plexus", "q": "Initiation", "story": "The big pot on the stove — enough for family, and family keeps growing.", "partners": [40]}, "38": {"name": "The Fighter", "garden": "Threshold", "center": "Root Center", "q": "Mutation", "story": "A gate that only opens for the worthy fight — stubbornness with a purpose.", "partners": [28]}, "39": {"name": "Provocation", "garden": "Threshold", "center": "Root Center", "q": "Civilization", "story": "A pebble in the shoe — the small poke that wakes the spirit up.", "partners": [55]}, "40": {"name": "Aloneness", "garden": "Still Water", "center": "Heart Center", "q": "Duality", "story": "A worker's porch at dusk — rest earned alone, after providing for many.", "partners": [37]}, "41": {"name": "Contraction", "garden": "Threshold", "center": "Root Center", "q": "Mutation", "story": "A held breath full of pictures — every big beginning starts as fantasy.", "partners": [30]}, "42": {"name": "Growth", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Initiation", "story": "A garden at midsummer — growth that knows how to finish what it starts.", "partners": [53]}, "43": {"name": "Insight", "garden": "Wind Mirror", "center": "Ajna Center", "q": "Mutation", "story": "The eureka gate. A knowing arrives whole, long before it can explain itself.", "partners": [23]}, "44": {"name": "Alertness", "garden": "Instinct Leaf", "center": "Spleen Center", "q": "Duality", "story": "An old dog's ear, twitching first — instinct recognizes the pattern before you do.", "partners": [26]}, "45": {"name": "The Gatherer", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "People drifting toward one kitchen — the gatherer knows who holds what.", "partners": [21]}, "46": {"name": "Determination of the Self", "garden": "Sacred Tree", "center": "G Center", "q": "Duality", "story": "The right place at the right time — a body that trusts where its feet are.", "partners": [29]}, "47": {"name": "Realization", "garden": "Wind Mirror", "center": "Ajna Center", "q": "Duality", "story": "Fog lifting off the water at dawn — the picture was there all along.", "partners": [64]}, "48": {"name": "Depth", "garden": "Instinct Leaf", "center": "Spleen Center", "q": "Duality", "story": "A well going down to sweet water — depth is a gift, not a lack.", "partners": [16]}, "49": {"name": "Principles", "garden": "Reflection Pond", "center": "Solar Plexus", "q": "Initiation", "story": "A line drawn kindly in the sand — principles are how love says no.", "partners": [19]}, "50": {"name": "Values", "garden": "Instinct Leaf", "center": "Spleen Center", "q": "Duality", "story": "The cauldron on the fire — values are what's simmering to feed everyone.", "partners": [27]}, "51": {"name": "Shock", "garden": "Still Water", "center": "Heart Center", "q": "Initiation", "story": "Thunder over the valley — a shock that wakes the heart, not breaks it.", "partners": [25]}, "52": {"name": "Inaction", "garden": "Threshold", "center": "Root Center", "q": "Civilization", "story": "A mountain sitting through all seasons — stillness that is pure concentration.", "partners": [9]}, "53": {"name": "Beginnings", "garden": "Threshold", "center": "Root Center", "q": "Civilization", "story": "A first green leaf on the twig — beginnings unfold at their own pace.", "partners": [42]}, "54": {"name": "Drive", "garden": "Threshold", "center": "Root Center", "q": "Mutation", "story": "The climb in the blood. Drive that turns hunger into a ladder.", "partners": [32]}, "55": {"name": "Spirit", "garden": "Reflection Pond", "center": "Solar Plexus", "q": "Initiation", "story": "A table set for more than came — abundance is a mood of spirit.", "partners": [39]}, "56": {"name": "Stimulation", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "A traveler at the fire, mid-story — every road becomes a tale worth telling.", "partners": [11]}, "57": {"name": "Intuitive Clarity", "garden": "Instinct Leaf", "center": "Spleen Center", "q": "Duality", "story": "Wind through the pines, heard clearly — intuition speaks softly, and right now.", "partners": [10, 34]}, "58": {"name": "Vitality", "garden": "Threshold", "center": "Root Center", "q": "Mutation", "story": "Laughter bubbling up like spring water — vitality insists on improving everything it touches.", "partners": [18]}, "59": {"name": "Sexuality", "garden": "Rock Mountain", "center": "Sacral Center", "q": "Duality", "story": "Fog melting between two shores — intimacy dissolves what kept things apart.", "partners": [6]}, "60": {"name": "Acceptance", "garden": "Threshold", "center": "Root Center", "q": "Mutation", "story": "A river at peace in its banks — limits are the shape freedom takes.", "partners": [3]}, "61": {"name": "Mystery", "garden": "Dream Garden", "center": "Head Center", "q": "Mutation", "story": "A candle in an inner room — some truths are known by wonder, not proof.", "partners": [24]}, "62": {"name": "Detail", "garden": "Sound Garden", "center": "Throat Center", "q": "Civilization", "story": "Naming each small stone on the path — detail is how truth gets said.", "partners": [17]}, "63": {"name": "Doubt", "garden": "Dream Garden", "center": "Head Center", "q": "Initiation", "story": "A question knocking twice at the door — doubt is logic asking for light.", "partners": [4]}, "64": {"name": "Confusion", "garden": "Dream Garden", "center": "Head Center", "q": "Duality", "story": "Pieces of a picture, not yet a picture — the beautiful mess before order.", "partners": [47]}}, "auths": [{"name": "Splenic", "essence": "A quiet knowing that speaks once, in the moment, and does not repeat itself.", "refusal": "My spleen says no."}, {"name": "Emotional", "essence": "Truth that arrives in waves. There is no clarity in the middle of the weather — it comes when the water settles.", "refusal": "Not in this wave."}, {"name": "Sacral", "essence": "A sound before words — the belly's honest yes or no, uh-huh or unh-unh.", "refusal": "My gut didn't answer."}, {"name": "Ego", "essence": "Willpower with a heart in it. Only promise what the heart can truly pay for.", "refusal": "My heart's not in it."}, {"name": "Self-Projected", "essence": "Truth that has to hear itself. Say it out loud to the right ears, and you'll know.", "refusal": "Hearing myself — no."}, {"name": "Mental", "essence": "Clarity that needs fresh air. Take it outside, talk it through your places, then decide.", "refusal": "Let me take it outside."}, {"name": "Lunar", "essence": "A whole moon to know by. Twenty-eight days of changing light across one question.", "refusal": "Ask me in a moon."}]};
+const GATES = DATA.gates, AUTHS = DATA.auths;
+const QCOLORS = {"Initiation":"#B76E79","Civilization":"#5C6B4F","Duality":"#B08D2F","Mutation":"#14424E"};
+const QUARTERS = Object.keys(QCOLORS);
+const NAMES = ["You","Willow","Ash","Wren"];
+const $ = id => document.getElementById(id);
+
+let P, deck, pile, activeQ, dir, cur, skipNext, over, waiting, pendingIdx, drewCard;
+let channelsDone, roundNo = 0, wins = [0,0,0,0], mode = "play", speedMs = 1150;
+let callOpen = false, callMade = false;
+let weather = null;
+let timer = null, token = 0, hintIdx = -1;
+
+/* ---------------- deck ---------------- */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function buildDeck(){
+  const d = [];
+  for(let g=1; g<=64; g++){ const i = GATES[g];
+    d.push({t:"gate", g:g, q:i.q, name:i.name, garden:i.garden, center:i.center, story:i.story, partners:i.partners}); }
+  for(let i=0;i<4;i++) d.push({t:"wild"});
+  for(let i=0;i<4;i++) d.push({t:"storm"});
+  QUARTERS.forEach(q => ["skip","reverse","draw2"].forEach(t => { d.push({t:t,q:q}); d.push({t:t,q:q}); }));
+  AUTHS.forEach(a => d.push({t:"auth", name:a.name, refusal:a.refusal, essence:a.essence}));
+  for(let i=0;i<4;i++) d.push({t:"notself"});
+  return shuffle(d);
+}
+function cardLabel(c){
+  switch(c.t){
+    case "gate": return "Gate " + c.g + " · " + c.name;
+    case "wild": return "Borrowed Weather";
+    case "storm": return "Solar Storm";
+    case "skip": return "Wait for the Invitation";
+    case "reverse": return "Retrograde";
+    case "draw2": return "Conditioning";
+    case "auth": return c.name + " Authority";
+    case "notself": return "The Not-Self";
+  }
+  return "?";
+}
+function topCard(){ return pile[pile.length-1]; }
+function nextIndex(from){ return (from + dir + 4) % 4; }
+
+function canPlay(c){
+  if(!c) return false;
+  if(c.t==="wild" || c.t==="storm" || c.t==="notself" || c.t==="auth") return true;
+  if(activeQ === null) return true;
+  if(c.q === activeQ) return true;
+  const top = topCard();
+  if(top && top.t === c.t && (c.t==="skip" || c.t==="reverse" || c.t==="draw2")) return true;  // same action type
+  if(c.t==="gate" && top && top.t==="gate" && c.partners.includes(top.g)) return true;  // channel
+  return false;
+}
+function completesChannel(c){
+  const top = topCard();
+  return (c.t==="gate" && top && top.t==="gate" && c.partners.includes(top.g)) ? top : null;
+}
+
+/* ---------------- log ---------------- */
+function log(html, cls){
+  const box = $("log"), div = document.createElement("div");
+  if(cls) div.className = cls;
+  div.innerHTML = html;
+  box.appendChild(div);
+  while(box.children.length > 90) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+/* ---------------- drawing cards from the sky ---------------- */
+function drawOne(pi){
+  if(deck.length === 0){
+    const top = pile.pop();
+    deck = shuffle(pile); pile = [top];
+    log("The sky gathers the discard and reshuffles — the weather begins again.", "sys");
+  }
+  const c = deck.pop();
+  P[pi].hand.push(c);
+  return c;
+}
+function findAuth(pi){
+  return P[pi].hand.findIndex(c => c.t === "auth");
+}
+function resolveAttack(target, n, loseTurn, what){
+  const ai = findAuth(target);
+  if(ai >= 0){
+    const a = P[target].hand.splice(ai,1)[0];
+    pile.push(a);
+    log("🛡 " + NAMES[target] + "'s " + a.name + " authority speaks: <i>“" + esc(a.refusal) + "”</i> — <b>Uh-uh!</b> The " + what + " is refused.", "lesson");
+    sfxRefuse(a.name);
+    render();
+    return;
+  }
+  for(let i=0;i<n;i++) drawOne(target);
+  log("🌧 " + NAMES[target] + " takes on the weather and draws " + n + (loseTurn ? ", and loses the turn." : "."));
+}
+function resolveNotSelf(target){
+  const ai = findAuth(target);
+  if(ai >= 0){
+    const a = P[target].hand.splice(ai,1)[0];
+    pile.push(a);
+    log("🛡 " + NAMES[target] + "'s " + a.name + " authority speaks: <i>“" + esc(a.refusal) + "”</i> — the Not-Self finds no home here.", "lesson");
+    render();
+    return;
+  }
+  let found = false;
+  for(let i=0;i<3;i++){
+    const c = drawOne(target);
+    if(c.t === "auth"){ found = true; break; }
+  }
+  log(found
+    ? "🌫 " + NAMES[target] + " reaches through the Not-Self… and finds an Authority. The fog lets go."
+    : "🌫 The Not-Self settles on " + NAMES[target] + " — three cards of borrowed weather, and no authority found.");
+}
+
+/* ---------------- playing ---------------- */
+function playCard(pi, idx, chosenQ){
+  const pl = P[pi], c = pl.hand.splice(idx,1)[0];
+  const partner = completesChannel(c);
+  pile.push(c);
+  let line = "<b>" + NAMES[pi] + "</b> play" + (pi===0 ? "" : "s") + " <b>" + esc(cardLabel(c)) + "</b>";
+  if(c.t==="gate") line += " — " + c.garden + ", " + c.center + ".";
+  log(line);
+  if(c.t==="gate") log("“" + esc(c.story) + "”", "story");
+  if(c.t==="auth") log("An authority set down is a shield given up: <i>“" + esc(c.essence) + "”</i>", "story");
+  if(pl.hand.length === 1){
+    if(pi === 0 && mode === "play"){ callOpen = true; callMade = false; }
+    else { log("📣 <b>" + NAMES[pi] + "</b> call" + (pi===0 ? "" : "s") + " out — <b>“Blueprint!”</b>"); sfx("sfx-blueprint"); }
+  }
+  if(pl.hand.length === 0){ render(); endRound(pi); return; }
+
+  if(c.t==="gate" || c.t==="skip" || c.t==="reverse" || c.t==="draw2") activeQ = c.q;
+  else if(c.t==="wild" || c.t==="storm"){ activeQ = chosenQ; log("🌈 The sky turns to <b>" + chosenQ + "</b>."); }
+  else if(c.t==="auth"){ activeQ = null; log("🍃 The table opens — any Quarter may follow an authority.", "sys"); }
+
+  let extra = false;
+  if(partner){
+    channelsDone.push({a: partner.g, aName: partner.name, b: c.g, bName: c.name, by: pi});
+    log("✦ <b>Channel complete!</b> Gate " + partner.g + " " + partner.name + " meets Gate " + c.g + " " + c.name +
+        " — both ends of one channel are lit, the two centers connect, and the current keeps moving: " +
+        NAMES[pi] + " take" + (pi===0 ? "" : "s") + " another turn.", "lesson");
+    extra = true;
+  }
+  if(c.t==="reverse"){ dir = -dir; log("🔄 Retrograde — play turns and walks the other way."); }
+  if(c.t==="skip"){ skipNext = true; log("🚪 The next player waits for an invitation that doesn't come — passed over."); }
+  if(c.t==="draw2" || c.t==="storm"){
+    const add = c.t === "draw2" ? 2 : 4;
+    if(weather){
+      weather.n += add; if(c.t === "storm") weather.kind = "storm";
+      log("🌧 <b>" + NAMES[pi] + "</b> answers with more weather — the pile grows to <b>" + weather.n + "</b> and gathers over " + NAMES[nextIndex(pi)] + ".", "lesson");
+    } else {
+      weather = { n: add, kind: c.t };
+      log("🌧 " + (c.t === "draw2" ? "Conditioning" : "A Solar Storm") + " gathers over " + NAMES[nextIndex(pi)] + " — <b>" + add + " cards</b> of weather, waiting to be answered, refused, or taken.", "lesson");
+    }
+  }
+  if(c.t==="notself") resolveNotSelf(nextIndex(pi));
+  render();
+  advance(extra);
+}
+function advance(extra){
+  if(over) return;
+  if(!extra){
+    cur = nextIndex(cur);
+    if(skipNext){
+      skipNext = false;
+      log("⏭ " + NAMES[cur] + " loses the turn to the weather.");
+      cur = nextIndex(cur);
+    }
+  }
+  hintIdx = -1;
+  render();
+  drive();
+}
+
+/* ---------------- turns ---------------- */
+function schedule(fn){
+  clearTimeout(timer);
+  const tk = token;
+  timer = setTimeout(() => { if(tk === token) fn(); }, speedMs);
+}
+function drive(){
+  if(over) return;
+  if(cur === 0 && mode === "play"){
+    waiting = weather ? "weather" : "play"; render();
+    if(weather) log("🌧 Weather is coming at you — answer it with weather of your own, refuse it with your authority, or take it and shed it later.", "sys");
+    else {
+      const any = P[0].hand.some(canPlay);
+      if(!any) log("Your hand holds no fit for this weather — draw from the sky, and keep drawing until one fits. ☝", "sys");
+    }
+  } else {
+    waiting = null;
+    schedule(aiTurn);
+  }
+}
+function rankMove(pi, idx){
+  const c = P[pi].hand[idx];
+  if(completesChannel(c)) return 100;
+  if(c.t==="storm") return 80;
+  if(c.t==="notself") return 70;
+  if(c.t==="draw2") return 60;
+  if(c.t==="skip" || c.t==="reverse") return 50;
+  if(c.t==="gate") return 40;
+  if(c.t==="auth") return 10;
+  if(c.t==="wild") return 5;
+  return 1;
+}
+function bestMove(pi){
+  let best = -1, bestRank = -1;
+  P[pi].hand.forEach((c, i) => { if(canPlay(c)){ const r = rankMove(pi, i); if(r > bestRank){ bestRank = r; best = i; } } });
+  return best;
+}
+function aiQuarter(pi){
+  const counts = {};
+  P[pi].hand.forEach(c => { if(c.q) counts[c.q] = (counts[c.q]||0) + 1; });
+  let best = "Initiation", n = -1;
+  QUARTERS.forEach(q => { if((counts[q]||0) > n){ n = counts[q]||0; best = q; } });
+  return best;
+}
+function catchCheck(){
+  if(!callOpen || callMade || mode !== "play" || over) return;
+  if(P[0].hand.length !== 1){ callOpen = false; return; }
+  callOpen = false;
+  drawOne(0); drawOne(0);
+  log("📣 <b>" + NAMES[cur] + "</b> catches you — one card in your hand and no call made! The table calls it: <b>draw 2</b>.", "lesson");
+  render();
+}
+function aiAnswer(pi){
+  let d2 = -1, st = -1;
+  P[pi].hand.forEach((c, i) => { if(c.t === "storm" && st < 0) st = i; if(c.t === "draw2" && d2 < 0) d2 = i; });
+  if(weather.kind === "storm") return st;
+  return d2 >= 0 ? d2 : st;
+}
+function aiTurn(){
+  if(over) return;
+  catchCheck();
+  const pi = cur, pl = P[pi];
+  if(weather){
+    const ans = aiAnswer(pi);
+    if(ans >= 0){
+      const c = pl.hand[ans];
+      playCard(pi, ans, c.t === "storm" ? aiQuarter(pi) : null);
+      return;
+    }
+    const aiAuth = findAuth(pi);
+    if(aiAuth >= 0){
+      const a = pl.hand.splice(aiAuth,1)[0]; pile.push(a); weather = null;
+      log("🛡 " + NAMES[pi] + "'s " + a.name + " authority speaks: <i>“" + esc(a.refusal) + "”</i> — <b>Uh-uh!</b> The whole pile of weather is refused.", "lesson");
+      sfxRefuse(a.name);
+      render();
+    } else {
+      const n = weather.n; weather = null;
+      for(let i = 0; i < n; i++) drawOne(pi);
+      log("🌧 <b>" + NAMES[pi] + "</b> takes the weather — <b>" + n + " cards</b>. Conditioning, carried for now.", "lesson");
+      render(); schedule(() => advance(false)); return;
+    }
+  }
+  const idx = bestMove(pi);
+  if(idx < 0){
+    let drawn = null, n = 0;
+    while(n < 130){
+      if(deck.length === 0 && pile.length <= 1) break;
+      drawn = drawOne(pi); n++;
+      if(drawn && canPlay(drawn)) break;
+    }
+    if(n <= 1) log("<b>" + NAMES[pi] + "</b> has nothing that fits, and draws from the sky.");
+    else log("<b>" + NAMES[pi] + "</b> has nothing that fits — and keeps drawing: <b>" + n + " cards</b> from the sky" + (drawn && canPlay(drawn) ? ", until one fits." : ", and still nothing fits."));
+    render();
+    if(drawn && canPlay(drawn)){
+      const di = pl.hand.indexOf(drawn);
+      const q = (drawn.t==="wild" || drawn.t==="storm") ? aiQuarter(pi) : null;
+      schedule(() => playCard(pi, di, q));
+    } else {
+      schedule(() => advance(false));
+    }
+    return;
+  }
+  const c = pl.hand[idx];
+  const q = (c.t==="wild" || c.t==="storm") ? aiQuarter(pi) : null;
+  playCard(pi, idx, q);
+}
+
+/* ---------------- human actions ---------------- */
+function humanPlay(idx){
+  if(over || cur !== 0) return;
+  if(waiting === "weather"){
+    const c = P[0].hand[idx];
+    const okAns = c && (c.t === "storm" || (c.t === "draw2" && weather && weather.kind === "draw2"));
+    if(!okAns) return;
+    hintIdx = -1;
+    if(c.t === "storm"){ pendingIdx = idx; waiting = "quarter"; render(); showQuarters(); return; }
+    waiting = null;
+    playCard(0, idx, null);
+    return;
+  }
+  if(waiting !== "play" && waiting !== "drew") return;
+  if(waiting === "drew" && P[0].hand[idx] !== drewCard) return;
+  const c = P[0].hand[idx];
+  if(!canPlay(c)) return;
+  hintIdx = -1;
+  if(c.t==="wild" || c.t==="storm"){
+    pendingIdx = idx; waiting = "quarter"; render(); showQuarters();
+    return;
+  }
+  waiting = null;
+  playCard(0, idx, null);
+}
+function humanDraw(){
+  if(over || cur !== 0 || mode !== "play" || waiting !== "play") return;
+  if(P[0].hand.some(canPlay)) { log("You hold a card that fits this weather — the sky can wait.", "sys"); return; }
+  waiting = "drawing"; drewCard = null; render();
+  let n = 0;
+  const tk = token;
+  const step = () => {
+    if(tk !== token || over || waiting !== "drawing") return;
+    if(deck.length === 0 && pile.length <= 1){
+      waiting = "drew"; drewCard = null; render();
+      log("The sky has given all it has for now — hold what you gathered and pass.", "sys");
+      return;
+    }
+    const drawn = drawOne(0); n++;
+    if(drawn && canPlay(drawn)){
+      drewCard = drawn; waiting = "drew";
+      log("<b>You</b> draw " + n + (n === 1 ? " card" : " cards") + " from the sky — and the last one fits. Play it, or hold it and pass.");
+      render(); return;
+    }
+    render();
+    setTimeout(step, 420);
+  };
+  step();
+}
+function humanPass(){
+  if(waiting !== "drew") return;
+  waiting = null; drewCard = null;
+  log("You hold the card and let the weather move on.", "sys");
+  render();
+  advance(false);
+}
+function showQuarters(){
+  const bar = $("qbar");
+  bar.querySelectorAll("button").forEach(b => b.remove());
+  QUARTERS.forEach(q => {
+    const b = document.createElement("button");
+    b.textContent = q;
+    b.style.borderColor = QCOLORS[q];
+    b.onclick = () => {
+      bar.style.display = "none";
+      const idx = pendingIdx; pendingIdx = -1; waiting = null;
+      playCard(0, idx, q);
+    };
+    bar.appendChild(b);
+  });
+  bar.style.display = "block";
+}
+
+/* ---------------- round lifecycle ---------------- */
+function newRound(){
+  callOpen = false; callMade = false;
+  weather = null;
+  token++;
+  clearTimeout(timer);
+  roundNo++;
+  P = NAMES.map((n, i) => ({ name: n, hand: [] }));
+  deck = buildDeck();
+  pile = []; channelsDone = []; dir = 1; skipNext = false; over = false;
+  waiting = null; pendingIdx = -1; drewCard = null; hintIdx = -1;
+  for(let r=0; r<7; r++) for(let i=0; i<4; i++) P[i].hand.push(deck.pop());
+  let start = deck.pop();
+  while(start.t !== "gate"){ deck.unshift(start); start = deck.pop(); }
+  pile.push(start);
+  activeQ = start.q;
+  cur = (roundNo - 1) % 4;
+  $("banner").style.display = "none";
+  $("log").innerHTML = "";
+  log("🌿 <b>Round " + roundNo + "</b> — the sky opens on <b>" + esc(cardLabel(start)) + "</b> (" + start.q + "). " +
+      NAMES[cur] + (cur===0 ? " begin" : " begins") + ".", "sys");
+  if(cur === 0) log("Your move, love. Glowing cards can be played — completing a channel earns another turn.", "sys");
+  render();
+  drive();
+}
+function endRound(pi){
+  over = true; waiting = null;
+  wins[pi]++;
+  render();
+  $("banner-title").textContent = NAMES[pi] + (pi===0 ? " are" : " is") + (pi===0 ? " Living Your Design!" : " Living Their Design!");
+  $("banner-sub").textContent = pi === 0
+    ? "Hand empty, weather shed — every card found its place. 🌸"
+    : NAMES[pi] + " emptied a hand first this round. The garden keeps the score, gently.";
+  let html;
+  if(channelsDone.length){
+    html = "<p style='margin:10px 0 2px;'><b>Channels completed this round</b> — the teaching the table gave:</p><ul>" +
+      channelsDone.map(ch => "<li>Gate " + ch.a + " <i>" + esc(ch.aName) + "</i> + Gate " + ch.b + " <i>" + esc(ch.bName) + "</i> — completed by " + NAMES[ch.by] + "</li>").join("") + "</ul>";
+  } else {
+    html = "<p style='margin:12px 0;'>No channel was completed this round — the weather stayed borrowed, and that's a lesson too.</p>";
+  }
+  $("banner-recap").innerHTML = html;
+  $("banner").style.display = "flex";
+  log("🏆 <b>" + NAMES[pi] + "</b> emptied the hand — Living " + (pi===0 ? "Your" : "Their") + " Design. " + channelsDone.length + " channel(s) completed this round.", "lesson");
+}
+
+/* ---------------- rendering ---------------- */
+function backSVG(){
+  let spokes = "";
+  for(let i=0;i<12;i++) spokes += '<line x1="16" y1="16" x2="16" y2="3" transform="rotate(' + (i*30) + ' 16 16)"/>';
+  return '<svg viewBox="0 0 32 32" fill="none" stroke="#C9A44A" stroke-width="1.1">' +
+    '<circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="9.5"/>' + spokes +
+    '<circle cx="16" cy="16" r="4.5" fill="#C9A44A" stroke="none"/></svg>';
+}
+function miniHTML(c, big){
+  if(!c) return '<div class="mini"></div>';
+  if(c.t === "gate"){
+    return '<div class="mini" style="border-color:' + QCOLORS[c.q] + '">' +
+      '<div class="band" style="background:' + QCOLORS[c.q] + '">' + c.q.toUpperCase() + '</div>' +
+      '<div class="num">' + c.g + '</div><div class="gname">' + esc(c.name) + '</div>' +
+      '<div class="pairs">pairs ' + c.partners.join(" · ") + '</div></div>';
+  }
+  if(c.t === "wild") return '<div class="mini dark"><div class="kind">Borrowed<br>Weather</div><div class="sub">WILD</div></div>';
+  if(c.t === "storm") return '<div class="mini dark"><div class="kind">Solar<br>Storm</div><div class="sub">WILD · DRAW 4</div></div>';
+  if(c.t === "notself") return '<div class="mini dark"><div class="kind">The<br>Not-Self</div><div class="sub">BITTERNESS</div></div>';
+  if(c.t === "auth") return '<div class="mini sage"><div class="kind">' + esc(c.name) + '</div><div class="sub">AUTHORITY</div></div>';
+  const label = {skip:"Wait for the Invitation", reverse:"Retrograde", draw2:"Conditioning"}[c.t];
+  const sym = {skip:"🚪", reverse:"🔄", draw2:"+2"}[c.t];
+  return '<div class="mini" style="border-color:' + QCOLORS[c.q] + '">' +
+    '<div class="band" style="background:' + QCOLORS[c.q] + '">' + c.q.toUpperCase() + '</div>' +
+    '<div class="kind">' + sym + '<br>' + label + '</div><div class="sub">' + c.t.toUpperCase() + '</div></div>';
+}
+function render(){
+  // opponents
+  for(let i=1;i<4;i++){
+    const seat = $("seat" + i), pl = P[i];
+    let backs = "";
+    const n = Math.min(pl.hand.length, 9);
+    for(let k=0;k<n;k++) backs += '<div class="miniback">' + backSVG() + '</div>';
+    seat.innerHTML = '<span class="plate">' + NAMES[i] + ' · <b>' + pl.hand.length + '</b></span><div class="backs">' + backs + '</div>';
+    seat.classList.toggle("turn", cur === i && !over);
+  }
+  // you
+  $("youcount").textContent = P[0].hand.length + (P[0].hand.length === 1 ? " card" : " cards");
+  $("seat0").classList.toggle("turn", cur === 0 && !over);
+  // center
+  $("drawpile").innerHTML = '<div class="mini dark" style="align-items:center;justify-content:center;">' +
+    '<div style="width:34px;height:34px;">' + backSVG() + '</div><div style="font-size:13px;letter-spacing:2px;color:#E8C87A;margin-top:3px;">DRAW</div><div class="sub">' + deck.length + ' LEFT</div></div>';
+  $("drawpile").classList.toggle("hot", cur === 0 && waiting === "play" && mode === "play" && !P[0].hand.some(canPlay));
+  $("topcard").innerHTML = miniHTML(topCard());
+  $("qchip").innerHTML = activeQ === null
+    ? '<span class="qdot" style="background:#E8C87A"></span>Open table — any Quarter · ' + (dir>0 ? "clockwise ↻" : "counter-clockwise ↺")
+    : '<span class="qdot" style="background:' + QCOLORS[activeQ] + '"></span>' + activeQ + ' weather · ' + (dir>0 ? "clockwise ↻" : "counter-clockwise ↺");
+  // hand
+  const hand = $("hand");
+  hand.innerHTML = "";
+  P[0].hand.forEach((c, i) => {
+    const div = document.createElement("div");
+    div.innerHTML = miniHTML(c, true);
+    const el = div.firstChild;
+    el.title = cardLabel(c) + (c.t==="gate" ? " — " + c.story : c.t==="auth" ? " — " + c.essence : "");
+    const myTurn = cur === 0 && !over && (waiting === "play" || (waiting === "drew" && c === drewCard));
+    if(mode === "play" && myTurn && canPlay(c)) el.classList.add("playable");
+    if(i === hintIdx) el.classList.add("hinted");
+    el.onclick = () => humanPlay(i);
+    hand.appendChild(el);
+  });
+  // a grown hand is tight to search — when your turn comes, slide your playable card into view
+  const pk = hand.querySelector(".mini.playable");
+  const hkey = P[0].hand.length + "|" + waiting + "|" + (pk ? [...hand.children].indexOf(pk) : -1);
+  const landNow = window.matchMedia("(orientation: landscape) and (max-height: 640px)").matches;
+  if(pk && landNow && hkey !== render._hk){ render._hk = hkey; pk.scrollIntoView({block:"nearest", inline:"center", behavior:"smooth"}); }
+  maybeSwipe();
+  $("passbtn").style.display = (waiting === "drew" && cur === 0 && mode === "play") ? "block" : "none";
+  $("btn-call").style.display = (callOpen && !callMade && mode === "play" && !over && P[0].hand.length === 1) ? "block" : "none";
+  $("btn-take").style.display = (waiting === "weather" && mode === "play" && !over && weather) ? "block" : "none";
+  if(weather) $("btn-take").textContent = "Take the weather — draw " + weather.n;
+  const auth0 = (mode === "play" && P && P[0]) ? findAuth(0) : -1;
+  $("btn-refuse").style.display = (waiting === "weather" && mode === "play" && !over && auth0 >= 0) ? "block" : "none";
+  if(auth0 >= 0) $("btn-refuse").textContent = "🛡 Uh-uh! Refuse it — my " + P[0].hand[auth0].name + " authority";
+  $("wchip").textContent = weather ? "🌧 " + weather.n + " cards of weather gather over " + NAMES[cur] : "";
+  $("score").textContent = "Rounds won — You " + wins[0] + " · Willow " + wins[1] + " · Ash " + wins[2] + " · Wren " + wins[3];
+}
+
+/* ---------------- controls ---------------- */
+$("btn-new").onclick = () => { log(""); newRound(); };
+$("btn-again").onclick = () => newRound();
+$("btn-mode").onclick = () => {
+  mode = (mode === "play") ? "watch" : "play";
+  $("btn-mode").textContent = mode === "watch" ? "✋ I'll play" : "▶ Watch a round";
+  $("btn-mode").classList.toggle("on", mode === "watch");
+  $("qbar").style.display = "none";
+  if(waiting === "quarter"){ waiting = "play"; pendingIdx = -1; }
+  log(mode === "watch" ? "👀 Watching — the computers will carry every seat, yours too. Read the table as it turns." : "🪷 Your hands, your calls again.", "sys");
+  render();
+  drive();
+};
+const SPEEDS = [["Beginner", 2100], ["Gentle", 1150], ["Brisk", 450]];
+let spIdx = 1;
+$("btn-speed").onclick = () => {
+  spIdx = (spIdx + 1) % SPEEDS.length;
+  speedMs = SPEEDS[spIdx][1];
+  $("btn-speed").textContent = "Speed: " + SPEEDS[spIdx][0];
+  $("btn-speed").classList.toggle("on", SPEEDS[spIdx][0] === "Brisk");
+};
+$("btn-hint").onclick = () => {
+  if(over || cur !== 0 || mode !== "play"){ log("Hints live on your turn, love.", "sys"); return; }
+  const idx = bestMove(0);
+  if(idx < 0){ log("💡 No card fits — draw from the sky and see what weather finds you.", "sys"); return; }
+  hintIdx = idx;
+  const c = P[0].hand[idx], partner = completesChannel(c);
+  let why = "it fits the " + (activeQ || "open") + " weather";
+  if(partner) why = "it completes a channel with Gate " + partner.g + " " + partner.name + " — and earns another turn";
+  else if(c.t === "storm") why = "a Solar Storm turns the whole sky";
+  else if(c.t === "wild") why = "borrowed weather can land on anything";
+  log("💡 Hint: <b>" + esc(cardLabel(c)) + "</b> — " + why + ".", "lesson");
+  render();
+};
+$("btn-take").onclick = () => {
+  if(waiting !== "weather" || !weather) return;
+  const n = weather.n; weather = null; waiting = null;
+  for(let i = 0; i < n; i++) drawOne(0);
+  log("🌧 <b>You</b> take the weather — <b>" + n + " cards</b>. This is the conditioning life hands you; shed it strategically.", "lesson");
+  render(); advance(false);
+};
+$("btn-refuse").onclick = () => {
+  if(waiting !== "weather" || !weather) return;
+  const ai = findAuth(0); if(ai < 0) return;
+  const a = P[0].hand.splice(ai,1)[0]; pile.push(a); weather = null; waiting = "play";
+  log("🛡 Your " + a.name + " authority speaks: <i>“" + esc(a.refusal) + "”</i> — the whole pile of weather is refused.", "lesson");
+  sfxRefuse(a.name);
+  render();
+};
+$("btn-call").onclick = () => {
+  if(!callOpen || callMade) return;
+  callMade = true; callOpen = false;
+  log("📣 <b>You</b> call out — <b>“Blueprint!”</b>");
+  sfx("sfx-blueprint");
+  render();
+};
+$("drawpile").onclick = humanDraw;
+$("passbtn").onclick = humanPass;
+
+/* ---------------- how to play ---------------- */
+/* ------- voice callouts: the call is Kaylee's voice; the refusals are the table's trickster (a man's funny voice, her pick) ------- */
+function sfx(id){ try{ var a = document.getElementById(id); if(!a) return; a.currentTime = 0; var p = a.play(); if(p && p.catch) p.catch(function(){}); }catch(e){} }
+const REFCLIP = {Splenic:"sfx-ref-splenic", Emotional:"sfx-ref-emotional", Sacral:"sfx-ref-sacral", Ego:"sfx-ref-ego", "Self-Projected":"sfx-ref-selfprojected", Mental:"sfx-ref-mental", Lunar:"sfx-ref-lunar"};
+function sfxRefuse(authName){ sfx("sfx-uhuh"); const id = REFCLIP[authName]; if(id) setTimeout(function(){ sfx(id); }, 480); }
+document.addEventListener("pointerdown", function unlock(){ ["sfx-blueprint","sfx-uhuh","sfx-ref-splenic","sfx-ref-emotional","sfx-ref-sacral","sfx-ref-ego","sfx-ref-selfprojected","sfx-ref-mental","sfx-ref-lunar"].forEach(function(id){ var a = document.getElementById(id); if(a){ try{ var p = a.play(); if(p && p.then) p.then(function(){ a.pause(); a.currentTime = 0; }).catch(function(){}); }catch(e){} } }); document.removeEventListener("pointerdown", unlock); });
+/* ------- full screen (Kaylee's ask): in landscape, the browser's top bar goes away ------- */
+function goFull(){ if(document.fullscreenElement) return; try{ const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if(p && p.then) p.then(function(){ try{ if(screen.orientation && screen.orientation.lock){ const q = screen.orientation.lock("landscape"); if(q && q.catch) q.catch(function(){}); } }catch(e){} }).catch(function(){}); }catch(e){} }
+$("btn-fs").onclick = () => { if(document.fullscreenElement) document.exitFullscreen(); else goFull(); };
+document.addEventListener("fullscreenchange", () => { const b = $("btn-fs"); if(b) b.textContent = document.fullscreenElement ? "✕ Exit full" : "⛶ Full screen"; });
+["btn-new","btn-mode"].forEach(function(id){ const b = $(id); if(b) b.addEventListener("click", function(){ if(window.matchMedia("(orientation: landscape) and (max-height: 640px)").matches) goFull(); }); });
+/* ------- swipe guide (Kaylee's ask): a little finger shows how your cards scroll ------- */
+let swipeDone = false;
+try{ swipeDone = sessionStorage.getItem("bp_swipe_seen") === "1"; }catch(e){}
+function maybeSwipe(){
+  const hint = $("swipehint"), hand = $("hand");
+  if(!hint || !hand) return;
+  if(swipeDone || mode !== "play"){ hint.classList.remove("show"); return; }
+  const land = window.matchMedia("(orientation: landscape) and (max-height: 640px)").matches;
+  if(!land){ hint.classList.remove("show"); return; }
+  const over = hand.scrollHeight > hand.clientHeight + 8;
+  if(!over){ hint.classList.remove("show"); return; }
+  const r = hand.getBoundingClientRect();
+  hint.style.left = (r.left + r.width/2 - 23) + "px";
+  hint.style.top = (r.bottom - 88) + "px";
+  hint.classList.add("show");
+}
+function dismissSwipe(){ if(swipeDone) return; swipeDone = true; try{ sessionStorage.setItem("bp_swipe_seen", "1"); }catch(e){} const h = $("swipehint"); if(h) h.classList.remove("show"); }
+(function(){ const hand = $("hand"); if(hand){ ["pointerdown","wheel","touchmove"].forEach(function(ev){ hand.addEventListener(ev, dismissSwipe, {passive:true}); }); } })();
+window.addEventListener("resize", function(){ const h = $("swipehint"); if(h) h.classList.remove("show"); maybeSwipe(); });
+function openHow(){ $("howto").style.display = "flex"; }
+function closeHow(){ $("howto").style.display = "none"; }
+$("btn-how").onclick = openHow;
+$("btn-dealin").onclick = closeHow;
+$("how-close").onclick = e => { e.preventDefault(); closeHow(); };
+/* Kaylee's rule: the how-to card steps aside the moment a visitor starts to scroll. */
+(function(){
+  var card = document.querySelector("#howto .card");
+  function stepAside(){ if($("howto").style.display !== "none") closeHow(); }
+  if(card) card.addEventListener("scroll", function(){ if(card.scrollTop > 30) stepAside(); }, {passive:true});
+  $("howto").addEventListener("wheel", stepAside, {passive:true});
+  $("howto").addEventListener("touchmove", stepAside, {passive:true});
+})();
+$("btn-showme").onclick = () => { closeHow(); if(mode !== "watch") $("btn-mode").click(); };
+try{
+  if(!localStorage.getItem("bp_how_seen")){ openHow(); localStorage.setItem("bp_how_seen", "1"); }
+}catch(e){ openHow(); }
+
+newRound();
+</script>
+</body>
+</html>
